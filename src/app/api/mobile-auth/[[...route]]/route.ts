@@ -22,15 +22,19 @@ const googleClient = new OAuth2Client(
   process.env.GOOGLE_CLIENT_SECRET
 )
 
-// The Expo app signs in using an Android (and eventually iOS) OAuth client,
-// not the Web client — so the id_token's `aud` claim equals whichever of
-// those client IDs was used on-device, never GOOGLE_CLIENT_ID alone.
+// IMPORTANT: the id_token's `aud` claim is always the WEB client ID — the one
+// passed to `webClientId` in GoogleSignin.configure() on the Expo app. An
+// "Android type" OAuth client is never used as a token audience; it exists
+// solely so Play Services can match the installed APK's SHA-1 + package name
+// on-device. GOOGLE_MOBILE_CLIENT_ID below is the Web client (client_type: 3)
+// from the mobile app's own Firebase project — a completely separate Google
+// Cloud project from the one behind GOOGLE_CLIENT_ID (the web app's own
+// login), so the two must never be merged into one env var.
 // verifyIdToken accepts an array and passes if the token matches ANY of
 // them, same pattern Firebase Auth uses for multi-platform Google sign-in.
 const GOOGLE_TOKEN_AUDIENCES = [
-  process.env.GOOGLE_CLIENT_ID,
-  process.env.GOOGLE_ANDROID_CLIENT_ID,
-  process.env.GOOGLE_IOS_CLIENT_ID,
+  process.env.GOOGLE_CLIENT_ID,        // web app's own Google login (unrelated project)
+  process.env.GOOGLE_MOBILE_CLIENT_ID, // mobile app's Web client ID (Firebase project)
 ].filter((id): id is string => Boolean(id))
 
 // ─── Reusable helpers — every route below is built from these ─────────────────
@@ -81,6 +85,27 @@ async function consumeCode(delegate: CodeTokenDelegate, email: string, code: str
   if (!record || record.expires < new Date()) return null
   await delegate.delete({ where: { id: record.id } })
   return record
+}
+
+// Links a Google identity to a user record — used for every path through
+// /google below (existing password user, existing passwordless user, or a
+// brand new user), so the Account row always ends up consistent regardless
+// of which case matched. Returns "conflict" if this Google account is
+// already linked to a DIFFERENT user, otherwise links it (or confirms it's
+// already linked to this same user) and returns null.
+async function linkGoogleAccount(userId: string, googleId: string): Promise<"conflict" | null> {
+  const existingAccount = await db.account.findFirst({
+    where: { provider: "google", providerAccountId: googleId },
+  })
+
+  if (existingAccount) {
+    return existingAccount.userId === userId ? null : "conflict"
+  }
+
+  await db.account.create({
+    data: { userId, provider: "google", providerAccountId: googleId, type: "oauth" },
+  })
+  return null
 }
 
 async function requireMobileUser(c: any) {
@@ -256,9 +281,12 @@ app.post("/google", async (c) => {
 
     let user
 
-    // Case 1: User exists with password (credential user)
+    // Case 1: User exists with a password (originally signed up via
+    // email/password — possibly on the web, possibly on mobile). Same email
+    // found here means it's the same account: update it with Google's
+    // profile info and link the Google identity below, rather than treating
+    // this as a separate sign-in.
     if (existingUser && existingUser.password) {
-      // Update with Google info
       user = await db.user.update({
         where: { email },
         data: {
@@ -267,23 +295,16 @@ app.post("/google", async (c) => {
         },
         select: USER_SELECT,
       })
-    } 
-    // Case 2: User exists but no password (shouldn't happen, but handle it)
-    else if (existingUser && !existingUser.password) {
-      user = existingUser
     }
-    // Case 3: User doesn't exist - create one
+    // Case 2: User exists but has no password — e.g. they originally signed
+    // up via the web app's own Google login. Same match-by-email logic
+    // applies: this is the same person, so we reuse their existing record.
+    else if (existingUser && !existingUser.password) {
+      const { password: _pw, ...rest } = existingUser
+      user = rest
+    }
+    // Case 3: No user with this email exists at all — create one.
     else {
-      // Check if Google account already linked to another user
-      const existingAccount = await db.account.findFirst({
-        where: { provider: "google", providerAccountId: googleId },
-      })
-
-      if (existingAccount) {
-        return fail(c, 409, "Google account already linked to another user")
-      }
-
-      // Create new user
       user = await db.user.create({
         data: {
           email,
@@ -294,16 +315,17 @@ app.post("/google", async (c) => {
         },
         select: USER_SELECT,
       })
+    }
 
-      // Link Google account
-      await db.account.create({
-        data: {
-          userId: user.id,
-          provider: "google",
-          providerAccountId: googleId,
-          type: "oauth",
-        },
-      })
+    // Link the Google identity to whichever user record we ended up with
+    // above — this runs for every case (existing password user, existing
+    // passwordless user, or a freshly created one), so a matching email
+    // always gets linked and returns that account's real data, and the
+    // conflict check now applies uniformly instead of only on brand-new
+    // signups.
+    const linkResult = await linkGoogleAccount(user.id, googleId)
+    if (linkResult === "conflict") {
+      return fail(c, 409, "This Google account is already linked to a different Truevenix account")
     }
 
     // Generate JWT token
