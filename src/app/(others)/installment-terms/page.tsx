@@ -176,7 +176,7 @@ export default function InstallmentTermsPage() {
             <PolicyRow
               accepted={true}
               label="First Installment Charged Immediately"
-              note="The first installment is charged right away via Paystack, the same way a regular order payment is processed. Your order is confirmed once this first payment succeeds."
+              note="The first installment is charged right away via Paystack, the same way a regular order payment is processed. Your order is placed once this first payment succeeds, but it will only ship once the full installment plan is paid off."
             />
             <PolicyRow
               accepted={true}
@@ -193,18 +193,17 @@ export default function InstallmentTermsPage() {
             <div className="flex items-start gap-3">
               <CheckCircle2 size={16} className="text-emerald-500 flex-shrink-0 mt-0.5" />
               <p className="text-sm text-gray-700 leading-relaxed">
-                Your order is confirmed and prepared for shipping once the <strong>first
-                installment</strong> is paid — you do not need to complete the full plan before
-                we ship.
+                Paying the <strong>first installment</strong> places your order and starts your
+                payment plan. We do <strong>not</strong> prepare or ship your order until the
+                <strong> full installment plan has been paid off</strong>.
               </p>
             </div>
             <div className="flex items-start gap-3">
               <AlertCircle size={16} className="text-amber-500 flex-shrink-0 mt-0.5" />
               <p className="text-sm text-gray-700 leading-relaxed">
                 An installment plan is considered <strong>fully paid</strong> only once every
-                installment has been received. Delivery timelines and any after-sales support are
-                unaffected by how many installments remain outstanding, but we may reach out if a
-                plan is significantly overdue.
+                installment has been received — this is also when we begin processing and
+                shipping your order. We may reach out if a plan is significantly overdue.
               </p>
             </div>
             <div className="flex items-start gap-3">
@@ -244,13 +243,11 @@ export default function InstallmentTermsPage() {
                 Don&apos;t want to wait out the rest of the schedule? Open the plan&apos;s details page
                 and use <strong>&quot;Pay everything now&quot;</strong> to settle the full remaining
                 balance in a single payment — your order is treated as fully paid the moment that
-                goes through.
+                goes through, and is sent straight to processing for shipment.
               </p>
             </div>
           </div>
         </Card>
-
-        
 
         {/* 6. Returns & installments */}
         <Card>

@@ -62,7 +62,7 @@ function BoltIcon({ className }: { className?: string }) {
 function BoxIcon({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" className={className} {...iconBase}>
-      <title>Ships immediately</title>
+      <title>Ships once fully paid</title>
       <path d="M3 8.5 12 4l9 4.5v7L12 20l-9-4.5v-7Z" />
       <path d="M3 8.5 12 13l9-4.5M12 13v7" />
       <path d="M7.5 6.2 16.5 10.8" />
@@ -96,15 +96,15 @@ const BENEFITS = [
   },
   {
     icon: BoxIcon,
-    title: "Order Confirmed once first payment is made",
-    body: "We package your order as soon as the first instalment lands — we don't wait for the last one.",
+    title: "Order confirmed on your first payment",
+    body: "Your order is placed and your plan starts as soon as the first instalment lands — we ship once every instalment on the plan has been paid.",
   },
 ];
 
 const TRUST = [
   "Available for all products",
   "Debit or transfer",
-  "Cancel anytime before dispatch",
+  "Cancel anytime before your plan is fully paid",
   "No credit check, no guarantor",
 ];
 
@@ -196,7 +196,8 @@ export function InstallmentSection({
                 four monthly payments
               </strong>
               . Choose your plan at checkout, pay the first instalment, and
-              we&apos;ll confirm your order straight away.
+              we&apos;ll confirm your order straight away — we ship it once
+              the full plan is paid off.
             </p>
 
             {/* plan selector */}
